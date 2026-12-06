@@ -360,17 +360,30 @@ footer p {
     flex-wrap: wrap;
     gap: 10px;
     overflow-y: auto;
+    justify-content: center;    /* 每行整体居中，末行不再贴左 */
+    align-content: flex-start;  /* 行高不被拉伸，月份多时从顶部排 */
 }
 .archive-month {
+    /* 等宽栅格：桌面固定 4 列。宽度由 flex-basis 决定，不再随文字长短参差 */
+    flex: 0 0 calc(25% - 7.5px);
+    text-align: center;
+    white-space: nowrap;
     border: 1px solid rgba(91, 127, 255, 0.35);
     background: rgba(91, 127, 255, 0.08);
     color: #2563eb;
     font-size: 14px;
     font-weight: 600;
-    padding: 10px 18px;
+    padding: 10px 8px;
     border-radius: 10px;
     cursor: pointer;
     transition: background 0.2s, transform 0.2s, color 0.3s ease;
+}
+/* 响应式列数：平板 3 列 / 手机 2 列（扣减量 = gap 10px 在 N 列下的均摊值） */
+@media (max-width: 767px) {
+    .archive-month { flex: 0 0 calc(33.3333% - 6.6667px); }
+}
+@media (max-width: 480px) {
+    .archive-month { flex: 0 0 calc(50% - 5px); }
 }
 .archive-month:hover { background: rgba(91, 127, 255, 0.2); transform: translateY(-1px); }
 :root.night .archive-month {
