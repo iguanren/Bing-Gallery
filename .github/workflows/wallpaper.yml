@@ -38,7 +38,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # 必须完整历史：撞车重试靠 rebase，浅克隆找不到 merge base（揉平后历史很短，成本可忽略）
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -127,8 +128,31 @@ jobs:
             git push -f origin main
             echo "已揉平推送，仓库历史重置为单条快照"
           else
-            git push origin main
-            echo "已增量推送（提交内仅含本次变化的文件）"
+            # 撞车容错：定时任务运行的这一两分钟里只要有人 push 代码，
+            # 单发 git push 必被拒（remote contains work that you do not have），
+            # 2026-12-06 就是这个原因让徽章变红挂了一整天。
+            # 改为 fetch → rebase → push，失败重试 3 次；rebase 冲突时以本次抓取的数据为准。
+            OK=0
+            for i in 1 2 3; do
+              git fetch origin main
+              if ! git rebase origin/main; then
+                echo "rebase 遇冲突，回退后以本次抓取数据覆盖"
+                git rebase --abort || true
+                git fetch origin main
+                git merge -X ours -m "merge: 撞车后以本次抓取数据为准" origin/main
+              fi
+              if git push origin main; then
+                echo "已增量推送（第 ${i} 次尝试成功，提交内仅含本次变化的文件）"
+                OK=1
+                break
+              fi
+              echo "第 ${i} 次推送失败，5 秒后重试"
+              sleep 5
+            done
+            if [ "$OK" != "1" ]; then
+              echo "三次推送均失败，放弃本轮（下一轮定时任务会补）"
+              exit 1
+            fi
           fi
 
       # 任何一步失败 → 自动开 issue 告警；已有未关闭告警则跳过（防刷屏）
