@@ -61,6 +61,8 @@ MARKET_WEIGHT = {code.split("-")[-1]: w for code, w in MARKETS}
 PLACEHOLDER_TITLES = {"", "info", "information"}
 # 标题借用优先英文市场：ROW 市场的版权文案本身就是英文，标题也应是英文
 EN_REGIONS = {"US", "GB", "IN"}
+# About 页 bg-meta 取英文版权描述用的英文市场：与 site.js 的 EN_REGIONS 保持一致
+META_EN_REGIONS = {"US", "GB", "AU", "IN", "CA", "NZ", "SG"}
 
 
 def fetch_day(mkt: str, idx: int) -> dict | None:
@@ -278,10 +280,24 @@ def compute_version(items: list[dict]) -> str:
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:10]
 
 
-def build_meta(hero_item: dict | None, today: str, count: int, ver: str) -> dict:
-    """构建 bg-meta 内联块内容：当天首屏图元信息 + 数据版本号"""
+def build_meta(hero_item: dict | None, today: str, count: int, ver: str,
+               items: list[dict] | None = None) -> dict:
+    """构建 bg-meta 内联块内容：当天首屏图元信息 + 英文版权 + 数据版本号。
+
+    英文版权 enCopyright 按 OHR 指纹匹配同图英文市场条目，内联进 HTML，
+    让 About 页切英文时直接显示英文版权，无需再拉整份 670KB data.json。
+    """
     hero = None
     if hero_item and hero_item.get("urlbase"):
+        en_copyright = ""
+        oid = ohr_id(hero_item.get("urlbase", ""))
+        if oid and items:
+            for it in items:
+                if (it.get("region") in META_EN_REGIONS
+                        and ohr_id(it.get("urlbase", "")) == oid
+                        and it.get("copyright")):
+                    en_copyright = it["copyright"]
+                    break
         hero = {
             "date": hero_item.get("date", ""),
             "region": hero_item.get("region", "CN"),
@@ -290,6 +306,8 @@ def build_meta(hero_item: dict | None, today: str, count: int, ver: str) -> dict
             "urlbase": hero_item["urlbase"],
             "hero": hero_item.get("hero") or f"https://cn.bing.com{hero_item['urlbase']}_1920x1080.jpg",
         }
+        if en_copyright:
+            hero["enCopyright"] = en_copyright
     return {"v": ver, "today": today, "count": count, "hero": hero}
 
 
@@ -306,13 +324,15 @@ def update_page_meta(path: str, meta: dict, ver: str, dry_run: bool = False) -> 
         return False
 
     # 1) 首屏背景样式：HTML 里直接内联，浏览器解析到就渲染，不用等 JS 和 data.json
+    #    主站铺 #main 全屏背景，About 页铺 .about-hero（与 <img> 同 URL，复用请求提前出图）
+    selector = "#main" if name == "index.html" else ".about-hero"
     hero = meta.get("hero")
     if hero and hero.get("hero"):
         bg = hero["hero"].replace("\\", "").replace('"', "%22")
-        css = ('#main{background-image:url("%s");background-position:center center;'
-               'background-size:cover;background-repeat:no-repeat;}' % bg)
+        css = ('%s{background-image:url("%s");background-position:center center;'
+               'background-size:cover;background-repeat:no-repeat;}' % (selector, bg))
     else:
-        css = "#main{background-image:none;}"
+        css = "%s{background-image:none;}" % selector
     if HERO_STYLE_RE.search(html):
         html = HERO_STYLE_RE.sub(lambda m: '<style id="hero-preload">%s</style>' % css, html, count=1)
     else:
@@ -487,7 +507,7 @@ def main():
 
     # 数据内容哈希 → 资源版本号 v（内容不变则版本号不变，缓存继续命中；内容变则全局刷新）
     ver = compute_version(items)
-    meta = build_meta(hero_item, today, len(items), ver)
+    meta = build_meta(hero_item, today, len(items), ver, items)
     print(f"  ver: 数据版本号 {ver}")
     for path in [INDEX_FILE, ABOUT_FILE]:
         update_page_meta(path, meta, ver, dry_run=args.dry_run)

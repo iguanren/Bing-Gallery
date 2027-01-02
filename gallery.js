@@ -644,8 +644,10 @@ function applyLang(lang) {
     if (v) el.alt = v;
   });
 
-  /* 浏览器标签标题 */
+  /* 浏览器标签标题与页面描述（静态 HTML 保留中文供爬虫收录，切换语言时同步更新） */
   document.title = I18N[LANG].pageTitle;
+  var desc = document.querySelector('meta[name="description"][data-en][data-zh]');
+  if (desc) desc.setAttribute("content", desc.dataset[LANG]);
 
   /* 受语言影响的动态内容重渲染（数据尚未加载时跳过，等 loadData 回来自然按当前语言渲染） */
   if (WALLPAPERS.length) {

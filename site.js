@@ -19,7 +19,7 @@ window.BGSite = (function () {
   var LANG_KEY = "iguanren_lang";                          // 语言偏好（两页共用）
   var SITE_START = new Date("2020-08-25T00:00:00+08:00");  // 运行天数起算日（域名 2020-08-24 申请，次日 0 点起算）
 
-  var lang = "en";    // 当前语言：默认英文
+  var lang = "en";    // 当前语言：手动偏好优先，否则按浏览器语言自动判定
   var onLang = null;  // 语言变化回调，由页面注入自己的文案渲染逻辑
 
   /* ---------- 回到顶部 + 阅读进度环 ---------- */
@@ -167,12 +167,20 @@ window.BGSite = (function () {
   }
 
   /* ---------- 语言 ---------- */
+  /* 无手动偏好时按浏览器首选语言自动判定（与两页 <head> 的早期内联脚本同口径） */
+  function detectLang() {
+    try {
+      var first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+      return /^zh([-_]|$)/i.test(first) ? "zh" : "en";
+    } catch (e) { return "en"; }
+  }
+
   function readLang() {
     try {
       var v = localStorage.getItem(LANG_KEY);
       if (v === "en" || v === "zh") return v;
     } catch (e) {}
-    return "en";
+    return detectLang();
   }
 
   /* 切语言：写偏好 → 设 html[lang]（驱动 CSS 双语显隐）→ 刷新按钮标签与页脚 → 通知页面重渲染文案 */
