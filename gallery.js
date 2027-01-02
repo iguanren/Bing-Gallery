@@ -25,7 +25,7 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 var todayStr = ""; // 今日日期字符串 YYYYMMDD（来自 data.json）
 var WALLPAPERS = []; // 全部壁纸数据
 var META = BGSite.meta(); // 构建元信息（数据版本号 / 今日 / 当天首屏图）
-var WP_CACHE_KEY = "bing_wp_cache_" + (META.v || "v1"); // 本地缓存键名带内容版本号：数据一变即自动失效，旧结构缓存不会被误读
+var WP_CACHE_KEY = META.v ? "bing_wp_cache_" + META.v : ""; // 本地缓存键名带内容版本号；无版本号时不缓存，避免跨版本误读
 
 /* ---------- 站点双语（中 / EN） ---------- */
 /* 说明：语言偏好读写、html[lang] 切换、悬浮按钮绑定均由公共脚本 site.js 负责，
@@ -134,39 +134,50 @@ function fmtDate(dateLabel) {
 /* ============================================================
  * ③ 壁纸数据加载（含 localStorage 本地缓存）
  * ============================================================ */
-/* 拉取 data.json；失败或离线时回退到本地缓存 */
+/* 拉取 data.json；同版本本地缓存命中时直接秒开、零网络请求；失败或离线回退缓存 */
 function loadData() {
   var cached = null;
-  try {
-    cached = JSON.parse(localStorage.getItem(WP_CACHE_KEY) || "null");
-  } catch (e) {}
+  if (WP_CACHE_KEY) {
+    try {
+      cached = JSON.parse(localStorage.getItem(WP_CACHE_KEY) || "null");
+    } catch (e) {}
+  }
 
-  /* 有缓存先渲染，保证首屏秒开 */
+  /* 缓存键已绑定内容哈希 v：命中即与当前 HTML 的数据完全一致，无需再拉网络 */
   if (cached && cached.items && cached.items.length) {
-    todayStr = cached.today || todayStr;   // 先取今日，再过滤未来图
+    todayStr = cached.today || META.today || todayStr;   // 先取今日，再过滤未来图
     WALLPAPERS = sanitizeItems(BGSite.hydrate(cached.items));
+    BGSite.buildFpMap(WALLPAPERS);   // 缓存直出前先建英文映射，避免英文态首屏先闪中文
     try {
       applyBg(pickHero());
       renderGallery();
     } catch (e) {}
+    return Promise.resolve(cached);
   } else if (META.hero) {
     /* 无本地缓存：HTML 内联的当天首屏图直接铺上 —— 不等 data.json 往返，
        首屏大图在 HTML 到达时就已经在渲染了（内联样式，零 JS 依赖） */
     try { applyBg(META.hero); } catch (e) {}
   }
 
-  /* 再从网络拉最新数据（URL 带数据版本号：内容不变则浏览器直接命中本地缓存） */
+  /* 再从网络拉最新数据（URL 带数据版本号，内容变才miss） */
   return fetch(BGSite.dataUrl())
     .then(function (r) {
       if (!r.ok) throw new Error("data.json " + r.status);
       return r.json();
     })
     .then(function (d) {
-      todayStr = d.today || todayStr;   // 网络数据更新今日（原逻辑只取 WALLPAPERS，漏了这里）
-      WALLPAPERS = sanitizeItems(BGSite.hydrate(d.items || []));
-      try {
-        localStorage.setItem(WP_CACHE_KEY, JSON.stringify(d));
-      } catch (e) {}
+      todayStr = d.today || META.today || todayStr;   // 网络数据更新今日（原逻辑只取 WALLPAPERS，漏了这里）
+      /* 缓存原始 items（不含 hydrate 补的派生字段），省约 260KB localStorage */
+      if (WP_CACHE_KEY) {
+        try {
+          localStorage.setItem(WP_CACHE_KEY, JSON.stringify({
+            today: d.today, count: d.count, items: d.items || []
+          }));
+        } catch (e) {}
+      }
+      WALLPAPERS = sanitizeItems(BGSite.hydrate((d.items || []).map(function (it) {
+        return Object.assign({}, it);
+      })));
       return d;
     })
     .catch(function (e) {
@@ -223,10 +234,27 @@ var currentFilter = null; // 当前月份筛选，null = 显示最近
 var SHOW_RECENT = 30; // 首页默认展示最近张数
 
 /* 按屏幕宽度拼缩略图参数（小屏用更小图省流量） */
-function thumbFor(item) {
+function thumbBucket() {
   var w = window.innerWidth;
-  if (w < 480) return item.thumb + "&w=240&h=135&rs=1&c=4";
-  if (w < 768) return item.thumb + "&w=320&h=180&rs=1&c=4";
+  return w < 480 ? 1 : w < 768 ? 2 : 3;
+}
+var lastThumbBucket = thumbBucket();
+var thumbResizeTimer = null;
+/* 旋转屏幕/拖动窗口跨档时防抖重渲染，避免小屏继续用大图、桌面用小图 */
+window.addEventListener("resize", function () {
+  var b = thumbBucket();
+  if (b === lastThumbBucket) return;
+  clearTimeout(thumbResizeTimer);
+  thumbResizeTimer = setTimeout(function () {
+    lastThumbBucket = b;
+    renderGallery();
+  }, 200);
+});
+
+function thumbFor(item) {
+  var b = thumbBucket();
+  if (b === 1) return item.thumb + "&w=240&h=135&rs=1&c=4";
+  if (b === 2) return item.thumb + "&w=320&h=180&rs=1&c=4";
   return item.thumb;
 }
 
@@ -421,6 +449,25 @@ var lbLoading = document.getElementById("lb-loading");
 var lbIndex = 0; // 当前灯箱下标
 var currentList = []; // 灯箱所在列表（受月份筛选影响）
 var currentLbItem = null; // 当前灯箱壁纸数据
+var lbSeq = 0;            // 渲染代次：快速翻页时作废旧异步回调，防错图/闪烁
+var hdImg = new Image();  // 复用同一个 4K 预载对象，切换时可直接中断上一张下载
+var hdTimer = null;
+
+/* 中断尚未完成的 4K 预载（快速翻页 / 关闭灯箱时省流量） */
+function cancelHd() {
+  if (hdTimer) { clearTimeout(hdTimer); hdTimer = null; }
+  hdImg.onload = hdImg.onerror = null;
+  hdImg.removeAttribute("src");
+}
+
+/* 只刷新灯箱文字与 alt，不动图片 src（切语言时避免重新加载/闪 spinner） */
+function updateLightboxText(item) {
+  if (!item) return;
+  lbImg.alt = dispTitle(item);
+  document.getElementById("lb-date").textContent = fmtDate(item.dateLabel);
+  document.getElementById("lb-title").textContent = dispTitle(item);
+  document.getElementById("lb-copyright").textContent = dispCopyright(item);
+}
 
 /* 打开灯箱：列表取当前筛选结果（与卡片流同一套过滤去重，索引严格对齐） */
 function openLightbox(index) {
@@ -446,24 +493,33 @@ function midFor(item) {
   return "https://cn.bing.com" + item.urlbase + "_1920x1080.jpg";
 }
 
-/* 渲染灯箱：先显中图，加载完再无缝切 4K 原图 */
+/* 渲染灯箱：先显 1920 中图，停留 250ms 后再无缝升级 4K；切图即中断旧请求 */
 function renderLightbox() {
   var item = currentList[lbIndex];
+  var seq = ++lbSeq;
+  cancelHd();
   lbImg.style.opacity = "0";
   lbLoading.style.display = "flex";
   lbLoading.innerHTML = '<div class="wp-spin"></div><p>' + t("loading") + "</p>";
   lbImg.onload = function () {
+    if (seq !== lbSeq) return;
     lbImg.style.opacity = "1";
     lbLoading.style.display = "none";
-    var hd = new Image(); // 预加载 4K 原图，好了再替换
-    hd.decoding = "async";
-    hd.onload = function () {
-      if (currentLbItem === item) lbImg.src = hd.src;
-    };
-    hd.onerror = function () {}; // 4K 加载失败静默保持 1920 中图（灯箱已有降级闭环）
-    hd.src = item.full;
+    /* 快速翻页时不立刻拉 3~4MB 4K 原图，避免流量浪费与解码卡顿 */
+    hdTimer = setTimeout(function () {
+      hdTimer = null;
+      if (seq !== lbSeq) return;
+      hdImg.decoding = "async";
+      hdImg.onload = function () {
+        if (seq !== lbSeq) return;
+        lbImg.src = hdImg.src;
+      };
+      hdImg.onerror = function () {}; // 4K 加载失败静默保持 1920 中图（灯箱已有降级闭环）
+      hdImg.src = item.full;
+    }, 250);
   };
   lbImg.onerror = function () {
+    if (seq !== lbSeq) return;
     if (lbImg.src.indexOf("_1920x1080") !== -1) {
       lbImg.src = item.full;
       return;
@@ -471,15 +527,14 @@ function renderLightbox() {
     lbLoading.innerHTML = "<p>" + t("loadFail") + "</p>";
   };
   lbImg.src = midFor(item);
-  lbImg.alt = dispTitle(item);
   currentLbItem = item;
-  document.getElementById("lb-date").textContent = fmtDate(item.dateLabel);
-  document.getElementById("lb-title").textContent = dispTitle(item);
-  document.getElementById("lb-copyright").textContent = dispCopyright(item);
+  updateLightboxText(item);
 }
 
 /* 关闭灯箱 */
 function closeLightbox() {
+  lbSeq++;
+  cancelHd();
   lbModal.classList.remove("show");
   document.body.style.overflow = "";
 }
@@ -536,7 +591,10 @@ function downloadImage(url, name) {
     dlBusy = false;
   }
 
-  fetch(url)
+  /* 30 秒超时保护：网络卡死时绝不把下载按钮永久锁在「下载中…」 */
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+  fetch(url, ctrl ? { signal: ctrl.signal } : {})
     .then(function (r) {
       if (!r.ok) throw new Error("net");
       return r.blob();
@@ -555,7 +613,9 @@ function downloadImage(url, name) {
           .catch(function (e) {
             /* 用户取消分享不报错，直接开新标签兜底 */
             if (e && e.name === "AbortError") return;
-            window.open(URL.createObjectURL(blob), "_blank");
+            var blobUrl = URL.createObjectURL(blob);
+            window.open(blobUrl, "_blank");
+            setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
           });
       }
 
@@ -573,7 +633,10 @@ function downloadImage(url, name) {
     .catch(function () {
       window.open(url, "_blank");
     })
-    .then(done);
+    .then(function () {
+      if (timer) clearTimeout(timer);
+      done();
+    });
 }
 
 /* 下载文件名：日期-标题（非法字符替换为下划线） */
@@ -656,7 +719,7 @@ function applyLang(lang) {
     renderGallery();
     updateFilterBar();
     if (archiveMask.classList.contains("show")) openArchive();
-    if (lbModal.classList.contains("show")) renderLightbox();
+    if (lbModal.classList.contains("show")) updateLightboxText(currentLbItem);
   }
 }
 
@@ -668,9 +731,9 @@ BGSite.init({ onLang: applyLang });
  * ============================================================ */
 loadData().then(function (d) {
   d = d || {};
-  todayStr = d.today || "";
+  todayStr = d.today || META.today || todayStr; // 失败回退时别把缓存/内联的今日日期清掉
   BGSite.buildFpMap(WALLPAPERS); // 构建「指纹 → 英文条目」映射，供英文模式取英文标题 / 版权
-  if (d.items && d.items.length) applyBg(pickHero());
+  if (WALLPAPERS.length) applyBg(pickHero());
   renderGallery();
 });
 

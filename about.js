@@ -89,13 +89,11 @@ function loadEnMap() {
       var items = BGSite.hydrate(d.items || d.images || []);
       BGSite.buildFpMap(items); // 「指纹 → 英文条目」映射，供旧版 bg-meta 取英文版权
       fpReady = true;
-      /* 内联块缺失时才按本地日期兜底挑一条（与 bg-meta 同口径：≤ 今日的最新一条） */
+      /* 内联块缺失时按北京时间口径兜底挑一条（与 fetch_bing.py 一致，不受访客时区影响） */
       if (!heroItem && imgEl) {
-        function pad(n) { return (n < 10 ? "0" : "") + n; }
-        var now = new Date();
-        var todayStr = "" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+        var todayStr = BGSite.meta().today || d.today || "";
         for (var i = 0; i < items.length; i++) {
-          if (!items[i].date || items[i].date <= todayStr) { heroItem = items[i]; break; }
+          if (!items[i].date || !todayStr || items[i].date <= todayStr) { heroItem = items[i]; break; }
         }
         if (heroItem) {
           var url = heroItem.hero || heroItem.full;

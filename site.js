@@ -37,20 +37,34 @@ window.BGSite = (function () {
       ring.style.strokeDashoffset = c;
     }
 
-    function update() {
+    var max = 0;
+    var ticking = false;
+    /* 页面高度只在尺寸/内容变化时量一次；滚动时只读 scrollY，避免每帧触发布局回流 */
+    function measure() {
+      max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    }
+    function paint() {
+      ticking = false;
       var st = window.scrollY || document.documentElement.scrollTop || 0;
-      var max = document.documentElement.scrollHeight - window.innerHeight;
       var p = max > 0 ? Math.min(st / max, 1) : 0;
       if (ring) ring.style.strokeDashoffset = c * (1 - p);
       wrap.classList.toggle("show", st > 20);
     }
+    function update() {
+      if (!ticking) { ticking = true; requestAnimationFrame(paint); }
+    }
+    function refresh() { measure(); update(); }
 
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", refresh);
+    window.addEventListener("load", refresh);
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(refresh).observe(document.body);
+    }
     btn.addEventListener("click", function () {
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
-    update();
+    refresh();
   }
 
   /* ---------- 夜间模式 ---------- */

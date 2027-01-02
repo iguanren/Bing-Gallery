@@ -158,10 +158,8 @@ footer p {
    ============================================================ */
 .gallery-section {
     padding: 60px 24px 80px;
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-top: 1px solid rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.96);  /* 去大面积 backdrop-filter，滚动更顺滑 */
+    border-top: 1px solid rgba(255, 255, 255, 0.8);
     transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
@@ -285,13 +283,11 @@ footer p {
 .archive-mask {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(0, 0, 0, 0.5);
     z-index: 9998;
     display: none;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
 }
 .archive-mask.show { display: flex; }
 .archive-mask.show .archive-box {
@@ -306,9 +302,7 @@ footer p {
 .archive-box {
     width: min(92vw, 560px);
     max-height: 80vh;
-    background: rgba(255, 255, 255, 0.5);
-    backdrop-filter: blur(22px) saturate(1.8);
-    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    background: rgba(255, 255, 255, 0.97);
     border: 1px solid rgba(255, 255, 255, 0.45);
     border-radius: 16px;
     overflow: hidden;
@@ -317,7 +311,7 @@ footer p {
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
 }
 :root.night .archive-box {
-    background: rgba(30, 30, 36, 0.55);
+    background: #1e1e24;
     border-color: rgba(255, 255, 255, 0.1);
 }
 
@@ -489,7 +483,7 @@ footer p {
 
 :root.night footer p { color: rgba(255, 255, 255, 0.6); }
 :root.night .gallery-section {
-    background: rgba(20, 20, 26, 0.88);
+    background: #14141a;
     border-top-color: rgba(255, 255, 255, 0.08);
 }
 :root.night .wp-card {
@@ -675,7 +669,6 @@ footer p {
     .pbi-nav { font-size: 16px; }
     .pbi-nav-link { padding: 11px 16px; }
     .lightbox-toolbar { top: 12px; right: 12px; gap: 8px; }
-    .lightbox-toolbar a { padding: 6px 14px; font-size: 12px; }
     .lightbox-toolbar button { font-size: 14px; padding: 6px 12px; }
     .lightbox-info { bottom: 16px; }
 }
@@ -716,10 +709,8 @@ html[lang^="zh"] .lang-toggle .lang-alt-en { display: inline; }
 /* 全宽白色内容带：与主页卡片流区（.gallery-section）同款，
    让 footer 落在灰色 body 底上，形成「白色内容 + 灰色页脚」的层次区分 */
 .about-band {
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border-top: 1px solid rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.96);  /* 与主页卡片流一致，去大面积模糊 */
+    border-top: 1px solid rgba(255, 255, 255, 0.8);
 }
 .about-wrap {
     max-width: 960px;
@@ -890,7 +881,7 @@ html[lang^="zh"] .about-section p:not(.about-note) {
 
 /* —— 夜间模式 —— */
 :root.night .about-band {
-    background: rgba(20, 20, 26, 0.88);
+    background: #14141a;
     border-top-color: rgba(255, 255, 255, 0.08);
 }
 :root.night .about-head h1 { color: #e8ebee; }

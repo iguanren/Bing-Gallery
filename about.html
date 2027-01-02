@@ -44,7 +44,7 @@
      携带当天首屏图元信息与数据内容哈希（同时用作资源版本号与缓存键），
      hero-preload 让首屏图在 HTML 到达即出图，bg-meta 让本页无需请求 data.json。 -->
 <style id="hero-preload">.about-hero{background-image:url("https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat;}</style>
-<script id="bg-meta" type="application/json">{"v":"91a6494da0","today":"20270102","count":2015,"hero":{"date":"20270102","region":"CN","title":"群峰挺立，湖光映照","copyright":"倒映在谢泽里湖群中的勃朗峰山群，夏慕尼，上萨瓦省，法国 (© Roberto Moiola/Getty Images)","urlbase":"/th?id=OHR.BlancMassif_ZH-CN6091760978","hero":"https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg"}}</script>
+<script id="bg-meta" type="application/json">{"v":"91a6494da0","today":"20270102","count":2015,"hero":{"date":"20270102","region":"CN","title":"群峰挺立，湖光映照","copyright":"倒映在谢泽里湖群中的勃朗峰山群，夏慕尼，上萨瓦省，法国 (© Roberto Moiola/Getty Images)","urlbase":"/th?id=OHR.BlancMassif_ZH-CN6091760978","hero":"https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg","enCopyright":"Mont Blanc massif reflected in Lacs des Chérys, Chamonix, Haute Savoie, France (© Roberto Moiola/Getty Images)"}}</script>
 <script>
 /* 尽早应用语言偏好：手动选择优先，其次按浏览器语言自动判定（配合 CSS 的 .i18n-zh/.i18n-en 显隐，零闪烁） */
 (function () {
@@ -52,6 +52,8 @@
     var saved = localStorage.getItem("iguanren_lang");
     var zh = saved ? saved === "zh" : /^zh([-_]|$)/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "");
     if (zh) document.documentElement.lang = "zh-CN";
+    /* 夜间模式同步尽早生效，避免先白后黑的闪烁 */
+    if (localStorage.getItem("iguanren_night") === "1") document.documentElement.classList.add("night");
   } catch (e) {}
 })();
 </script>
@@ -68,7 +70,7 @@
 
     <!-- 今日壁纸展示：宽度与正文一致，图上叠版权描述（不显示日期与标题） -->
     <figure class="about-hero" id="about-hero">
-        <img id="about-hero-img" alt="Today's Bing wallpaper" data-alt-en="Today's Bing wallpaper" data-alt-zh="今日必应壁纸" fetchpriority="high" decoding="async" />
+        <img id="about-hero-img" src="https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg" alt="Today's Bing wallpaper" data-alt-en="Today's Bing wallpaper" data-alt-zh="今日必应壁纸" fetchpriority="high" decoding="async" />
         <figcaption class="about-hero-cap">
             <span id="about-hero-caption"></span>
         </figcaption>

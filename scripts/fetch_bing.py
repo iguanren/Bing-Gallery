@@ -84,8 +84,8 @@ def fetch_day(mkt: str, idx: int) -> dict | None:
             print(f"  {mkt} idx={idx}: enddate 异常 {date!r}，跳过", file=sys.stderr)
             return None
         urlbase = img.get("urlbase", "")  # 形如 /th?id=OHR.xxx_EN-US123
-        if not urlbase:
-            print(f"  {mkt} idx={idx}: urlbase 为空，跳过", file=sys.stderr)
+        if not re.fullmatch(r"/th\?id=OHR\.[A-Za-z0-9._-]+", urlbase):
+            print(f"  {mkt} idx={idx}: urlbase 异常 {urlbase!r}，跳过", file=sys.stderr)
             return None
         region = mkt.split("-")[-1]  # en-US -> US, zh-CN -> CN
         # 只存"不可还原"的信息：thumb/full/dateLabel 三个字段都能由 urlbase 推出来，
@@ -200,10 +200,12 @@ README_IMG_RE = re.compile(r'(!\[[^\]]*\]\()(https://cn\.bing\.com/[^)]+)(\))')
 # —— 数据结构一升级，v 变，老访客的旧 JS 与旧缓存自动失效，不会出现"新数据配旧前端"
 HERO_STYLE_RE = re.compile(r'<style id="hero-preload">.*?</style>', re.S)
 META_RE = re.compile(r'(<script id="bg-meta" type="application/json">).*?(</script>)', re.S)
+# About 页首屏 <img> 的 src 随当天 hero 同步注入，HTML 解析即开始加载（与 background 同 URL 复用请求）
+ABOUT_IMG_RE = re.compile(r'(<img id="about-hero-img"[^>]*\bsrc=")[^"]*(")')
 # 静态资源版本号：只匹配 .js/.css/.svg 的 ?v= 参数，不碰 og:image / README 里的必应直链
 ASSET_VER_RE = re.compile(r'(\.(?:js|css|svg))(\?v=)([A-Za-z0-9._-]+)')
-# data.json 里可由 urlbase 无损还原的派生字段（瘦身前存在旧数据里，入库时统一剔除）
-DERIVED_FIELDS = ("dateLabel", "thumb", "full")
+# data.json 里可由 urlbase 无损还原的派生字段（与 site.js hydrate 四项对齐，入库时统一剔除）
+DERIVED_FIELDS = ("dateLabel", "thumb", "full", "hero")
 
 
 def strip_derived(it: dict) -> dict:
@@ -337,6 +339,8 @@ def update_page_meta(path: str, meta: dict, ver: str, dry_run: bool = False) -> 
         html = HERO_STYLE_RE.sub(lambda m: '<style id="hero-preload">%s</style>' % css, html, count=1)
     else:
         html = html.replace("</head>", '<style id="hero-preload">%s</style>\n</head>' % css, 1)
+    if name == "about.html" and hero and hero.get("hero"):
+        html = ABOUT_IMG_RE.sub(lambda m: m.group(1) + bg + m.group(2), html, count=1)
 
     # 2) bg-meta 内联块：JSON 里的 "</" 要转义，否则会提前闭合 script 标签
     blob = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -492,10 +496,10 @@ def main():
     # 自托管反而要过 EdgeOne 慢节点拖慢 10 倍，已废弃）。UHD 4K 版留给社交分享 og:image 用。
     hero_item = pick_hero_item(items, today)
     if hero_item:
-        hero_idx = items.index(hero_item)
+        # 只给内存中的 hero 副本补 1920 热链用于注入 HTML；不写回 items，
+        # 保证 data.json 里不残留任何派生字段（hero 可由 urlbase 还原）
         hero_item = dict(hero_item)
         hero_item["hero"] = f"https://cn.bing.com{hero_item['urlbase']}_1920x1080.jpg"
-        items[hero_idx] = hero_item
         print(f"  hero: 选定 {hero_item['date']} [{hero_item.get('region')}] 必应热链 1920")
     for it in items[:10]:
         print(f"  {it['date']} [{it['region']}] {it['title'][:24]}")

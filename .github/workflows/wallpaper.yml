@@ -54,9 +54,9 @@ jobs:
           cp data.json /tmp/data.before.json
           python scripts/fetch_bing.py
 
-      # 只在数据真有变化时才推送 —— push 会触发 EdgeOne 重新构建，
+      # 只在数据或生成产物真有变化时才推送 —— push 会触发 EdgeOne 重新构建，
       # 免费版构建额度 500 次/月，抓取可以勤、部署必须省。
-      # 比对只看 items（updated 时间戳每次必变，不能作为变化依据）
+      # updated 时间戳每次必变，不能作为变化依据；同时检查 today 跨日与 HTML/README 生成结果
       - name: Detect real change
         id: change
         run: |
@@ -64,13 +64,22 @@ jobs:
           import json
           def snapshot(path):
               d = json.load(open(path, encoding='utf-8'))
-              return json.dumps(d.get('items', []), ensure_ascii=False, sort_keys=True)
-          changed = snapshot('/tmp/data.before.json') != snapshot('data.json')
-          print('items 有实质变化 → 继续推送' if changed else 'items 无变化 → 跳过推送，不触发部署')
+              return d.get('items', []), d.get('today', '')
+          before, before_today = snapshot('/tmp/data.before.json')
+          after, after_today = snapshot('data.json')
+          changed = (json.dumps(before, ensure_ascii=False, sort_keys=True)
+                     != json.dumps(after, ensure_ascii=False, sort_keys=True)) or (before_today != after_today)
+          print('items/today 有实质变化 → 继续推送' if changed else 'items/today 无变化 → 继续检查生成文件')
           with open('/tmp/changed.txt', 'w') as f:
               f.write('true' if changed else 'false')
           PYEOF
-          echo "changed=$(cat /tmp/changed.txt)" >> "$GITHUB_OUTPUT"
+          changed=$(cat /tmp/changed.txt)
+          if [ "$changed" != "true" ] && ! git diff --quiet -- index.html about.html README.md README.zh-CN.md; then
+            changed=true
+            echo '生成文件（bg-meta / 分享图）有变化 → 继续推送'
+          fi
+          [ "$changed" = "true" ] && echo '有实质变化 → 推送并触发部署' || echo '无实质变化 → 跳过推送，不触发部署'
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       # 脚本自身已有写后回读校验，这里再独立验一道（双保险）
       - name: Verify data.json
@@ -111,6 +120,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 同步 sitemap 的 lastmod（仅在确有变化要部署时更新，不额外消耗构建次数）
+          TODAY=$(TZ=Asia/Shanghai date +%F)
+          sed -i -E "s#<lastmod>[0-9]{4}-[0-9]{2}-[0-9]{2}</lastmod>#<lastmod>$TODAY</lastmod>#g" sitemap.xml
           git add -A
           if git diff --cached --quiet; then
             echo "工作区无文件变化，跳过提交"

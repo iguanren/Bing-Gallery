@@ -13,6 +13,7 @@
   <meta property="og:description" content="Bing Gallery 每日收录必应官方高清美图，4K 超清无水印免费下载，历史壁纸按月归档一键回看。" />
   <meta property="og:url" content="https://iguanren.eu.org/" />
   <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
   <meta name="author" content="Bing Gallery" />
   <meta property="og:image" content="https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_UHD.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -39,7 +40,7 @@
        hero-preload 让首屏背景在 HTML 到达时就开始渲染，不必等 data.json 往返；
        bg-meta 携带当天首屏图元信息与数据内容哈希（同时用作资源版本号与缓存键）。 -->
   <style id="hero-preload">#main{background-image:url("https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg");background-position:center center;background-size:cover;background-repeat:no-repeat;}</style>
-  <script id="bg-meta" type="application/json">{"v":"91a6494da0","today":"20270102","count":2015,"hero":{"date":"20270102","region":"CN","title":"群峰挺立，湖光映照","copyright":"倒映在谢泽里湖群中的勃朗峰山群，夏慕尼，上萨瓦省，法国 (© Roberto Moiola/Getty Images)","urlbase":"/th?id=OHR.BlancMassif_ZH-CN6091760978","hero":"https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg"}}</script>
+  <script id="bg-meta" type="application/json">{"v":"91a6494da0","today":"20270102","count":2015,"hero":{"date":"20270102","region":"CN","title":"群峰挺立，湖光映照","copyright":"倒映在谢泽里湖群中的勃朗峰山群，夏慕尼，上萨瓦省，法国 (© Roberto Moiola/Getty Images)","urlbase":"/th?id=OHR.BlancMassif_ZH-CN6091760978","hero":"https://cn.bing.com/th?id=OHR.BlancMassif_ZH-CN6091760978_1920x1080.jpg","enCopyright":"Mont Blanc massif reflected in Lacs des Chérys, Chamonix, Haute Savoie, France (© Roberto Moiola/Getty Images)"}}</script>
   <script>
   /* 尽早应用语言偏好：手动选择优先，其次按浏览器语言自动判定（配合 CSS 的 .i18n-zh/.i18n-en 显隐，零闪烁） */
   (function () {
@@ -47,6 +48,8 @@
       var saved = localStorage.getItem("iguanren_lang");
       var zh = saved ? saved === "zh" : /^zh([-_]|$)/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "");
       if (zh) document.documentElement.lang = "zh-CN";
+      /* 夜间模式同步尽早生效，避免先白后黑的闪烁 */
+      if (localStorage.getItem("iguanren_night") === "1") document.documentElement.classList.add("night");
     } catch (e) {}
   })();
   </script>
@@ -82,7 +85,7 @@
 
   <!-- 历史壁纸归档弹窗 -->
   <div class="archive-mask" id="archive-mask">
-    <div class="archive-box">
+    <div class="archive-box" role="dialog" aria-modal="true">
       <div class="archive-head">
         <span><span class="i18n-zh">归档</span><span class="i18n-en">Archive</span></span>
         <button type="button" class="modal-close" id="archive-close" data-i18n-aria="close" aria-label="关闭">✕</button>
@@ -97,7 +100,7 @@
 
   <!-- 卡片流灯箱 -->
   <div class="lightbox" id="lightbox">
-    <div class="lightbox-stage">
+    <div class="lightbox-stage" role="dialog" aria-modal="true">
       <div class="lightbox-toolbar">
         <button id="lb-download" type="button" data-i18n="download">下载原图</button>
         <button id="lb-close" type="button" data-i18n-aria="close" aria-label="关闭">✕</button>
@@ -107,7 +110,7 @@
           <div class="wp-spin"></div>
           <p><span class="i18n-zh">正在加载 4K 原图...</span><span class="i18n-en">Loading 4K original...</span></p>
         </div>
-        <img id="lb-img" alt="Bing wallpaper" data-i18n-alt="fallbackTitle" />
+        <img id="lb-img" alt="Bing wallpaper" />
       </div>
       <div class="lightbox-info">
         <p class="lb-line"><span id="lb-date"></span><span class="lb-sep">·</span><span id="lb-title"></span></p>

@@ -23,13 +23,14 @@ This project grew out of an old habit. Back when I was running a blog, I liked u
 
 ## ✨ Features
 
-- **Scheduled auto-update** — GitHub Actions fetches all 15 markets every 3 hours and runs a link health check on every round (full check for the last 30 days, rotating samples for older entries); dead images are flagged automatically and skipped by the front end, so nothing is lost
+- **Scheduled auto-update** — GitHub Actions fetches all 15 markets every 3 hours and runs a link health check on every round (full check for the last 30 days, rotating samples for older entries); dead images are flagged automatically and skipped by the front end, so nothing is lost. Only real data / generated-file changes trigger a deploy, and `sitemap.xml` lastmod follows each release
 - **Full-screen hero** — today's wallpaper fills the first screen, China region first with US fallback
 - **Card flow + lightbox** — the 30 most recent wallpapers; click for a 4K preview, flip with the arrow keys or by tapping the screen edges
 - **Monthly archive** — hit Archive to browse by month; everything is kept in full and never deleted
-- **Fully bilingual** — English / 中文 across the whole site: nav, filter bar, archive, footer and the About page, switched instantly with no reload
+- **Fully bilingual** — English / 中文 across the whole site: nav, filter bar, archive, footer and the About page, switched instantly with no reload; first-time visitors are matched to their browser language automatically, with manual choice always taking priority
 - **Genuinely English content** — in English mode, wallpaper titles and copyright lines come from Bing's English-market data for the *same* image (matched by image fingerprint), not machine translation
-- **The details** — night mode, mobile full-screen adaptation (incl. iPhone safe area), full SEO setup
+- **Fast & smooth** — today's hero is inlined in HTML for instant first paint; the About page embeds the English copyright in `bg-meta` (zero `data.json` requests); version-bound localStorage cache short-circuits repeat visits; lightbox cancels stale 4K downloads on quick flips; no heavy full-page backdrop blur
+- **The details** — flash-free night mode, mobile full-screen adaptation (incl. iPhone safe area), full SEO setup
 
 ## 🗂 Project Structure
 
@@ -41,10 +42,11 @@ about.html              About page
 style.css               all styles for both pages
 site.js                 shared logic: language / night mode / floating buttons / uptime
 gallery.js              main page: data loading, card flow, monthly archive, lightbox
-about.js                About page: today's wallpaper, bilingual captions
-data.json               all wallpaper data (auto-generated)
-scripts/fetch_bing.py   wallpaper fetch + link health check
+about.js                About page: today's wallpaper, dynamic archive stats, bilingual captions
+data.json               all wallpaper data (auto-generated, derived fields stripped)
+scripts/fetch_bing.py   wallpaper fetch + link health check + HTML meta injection
 .github/workflows/      scheduled auto-update
+sitemap.xml             sitemap (lastmod refreshed on each release)
 ```
 
 ## 🚀 Quick Start
@@ -61,7 +63,9 @@ python3 -m http.server 8899          # preview at http://localhost:8899
 
 Connect the repository to EdgeOne Pages, bind your domain, and you're done.
 
-A note on build quota: every push triggers one EdgeOne Pages build, and the free plan includes 500 builds per month. So the workflow **fetches on a fixed schedule but only commits when the data actually changed** — fetching often, deploying on demand, without burning the quota on runs that found nothing new.
+A note on build quota: every push triggers one EdgeOne Pages build, and the free plan includes 500 builds per month. So the workflow **fetches on a fixed schedule but only commits when the data or generated files actually changed** — fetching often, deploying on demand, without burning the quota on runs that found nothing new.
+
+For the best repeat-visit speed, configure the host to serve versioned assets (`*.js?v=*`, `*.css?v=*`, `*.svg?v=*`, `data.json?v=*`) with `Cache-Control: public, max-age=31536000, immutable`, while leaving `index.html` / `about.html` revalidated. The `v` value is a hash of the data, so it changes whenever the payload changes.
 
 ---
 
@@ -73,7 +77,7 @@ A note on build quota: every push triggers one EdgeOne Pages build, and the free
 
 > ⚠️ **Anyone using the collected wallpaper data for commercial purposes** (building a paid wallpaper service, redistributing the images, embedding them in commercial products, etc.) **must obtain authorization from the copyright holders, and bears full legal responsibility for their own actions. The author of this project assumes no liability whatsoever.**
 
-> ℹ️ Some data was lost during a maintenance upgrade; the latest data has been re-scraped and archived since August 2026.
+> ℹ️ Some historical data was lost during the August 2026 maintenance upgrade. Since the rebuild, all collected data is kept in full and never deleted; the current archive starts from August 2026.
 
 ## 💬 Feedback
 
