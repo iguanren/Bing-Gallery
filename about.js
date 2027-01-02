@@ -58,16 +58,21 @@ function renderStats() {
   var el = document.getElementById("about-stats");
   var m = BGSite.meta();
   if (!el) return;
-  if (!m.count) { el.hidden = true; return; }
-  el.hidden = false;
+  if (!m.count) {
+    /* 构建元信息缺失时退回普通副标题，不让标题区留空 */
+    el.textContent = (LANG === "zh")
+      ? "一个安安静静的必应每日美图档案馆"
+      : "A quiet archive of Bing's daily wallpapers";
+    return;
+  }
   var updated = /^\d{8}$/.test(m.today || "")
     ? m.today.slice(0, 4) + "-" + m.today.slice(4, 6) + "-" + m.today.slice(6, 8)
     : "";
   if (LANG === "zh") {
-    el.textContent = "已收录 " + m.count + " 张壁纸 · 覆盖 15 个市场" + (updated ? " · 更新至 " + updated : "");
+    el.textContent = "已收录 " + m.count + " 张壁纸" + (updated ? " · 更新至 " + updated : "");
   } else {
     var n = String(m.count).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    el.textContent = n + " wallpapers archived · 15 markets" + (updated ? " · updated through " + updated : "");
+    el.textContent = n + " wallpapers archived" + (updated ? " · updated through " + updated : "");
   }
 }
 

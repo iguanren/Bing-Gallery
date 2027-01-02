@@ -827,29 +827,11 @@ html[lang^="zh"] .lang-toggle .lang-alt-en { display: inline; }
     color: #6c767d;
     margin: 0 0 10px;
 }
-/* 中文正文首行缩进两字符（中文排版习惯）；英文不缩进；提示行与数据概览不缩进 */
-html[lang^="zh"] .about-section p:not(.about-note):not(.about-stats) {
+/* 中文正文首行缩进两字符（中文排版习惯）；英文不缩进；提示行独立成行，不缩进 */
+html[lang^="zh"] .about-section p:not(.about-note) {
     text-indent: 2em;
 }
 .about-section p:last-child { margin-bottom: 0; }
-/* 数据概览：数字随 bg-meta 自动更新 */
-.about-section .about-stats {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    margin: 14px 0 0;
-    padding: 7px 13px;
-    border-radius: 8px;
-    background: rgba(91, 127, 255, 0.08);
-    color: rgba(91, 127, 255, 0.95);
-    font-size: 13px;
-    line-height: 1.6;
-    text-indent: 0;
-}
-:root.night .about-section .about-stats {
-    background: rgba(138, 168, 255, 0.12);
-    color: #9cb8ff;
-}
 /* 提示行：三角形警示图标 + 小字 */
 .about-section .about-note {
     display: flex;
